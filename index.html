@@ -1,0 +1,110 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Caderneta de levantamento</title>
+<link rel="manifest" href="manifest.json"><meta name="theme-color" content="#c62828"><link rel="icon" href="icon-192.png"><meta name="robots" content="noindex"><style>
+:root{--tx:#1c2430;--mu:#5d6b7c;--bd:#d0d7e0;--bg:#f3f5f8;--ok:#0a7d2c;--ac:#c81e1e;--az:#0b5cad}
+*{box-sizing:border-box}body{margin:0;font:17px/1.4 "Segoe UI",Roboto,Arial,sans-serif;color:var(--tx);background:var(--bg)}
+header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--bd);padding:8px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+header h1{font-size:18px;margin:0 8px 0 0}button,select,input,textarea{font:inherit}
+button{padding:10px 14px;border:1px solid var(--bd);border-radius:8px;background:#fff;cursor:pointer;min-height:44px}
+button.pri{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:600}button.az{background:var(--az);color:#fff;border-color:var(--az)}button.x{color:#a00;min-height:36px;padding:4px 10px}
+main{max-width:1000px;margin:0 auto;padding:12px}.card{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:12px;margin:0 0 12px}
+h2{font-size:18px;margin:0 0 8px}h3{font-size:16px;margin:14px 0 6px;color:var(--mu);text-transform:uppercase;letter-spacing:.04em}
+label{display:block;font-size:14px;color:var(--mu);margin-top:6px}input[type=text],input[type=number],select,textarea{width:100%;padding:9px 10px;border:1px solid #8a97a8;border-radius:7px;background:#fff}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.linha{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.amb{display:flex;gap:6px;flex-wrap:wrap}.amb button.sel{background:var(--tx);color:#fff;border-color:var(--tx)}
+.placa{border:2px solid var(--ac);border-radius:10px;padding:10px;margin:8px 0}.num{display:inline-block;background:var(--ac);color:#fff;font-weight:800;font-size:22px;border-radius:6px;padding:2px 12px;min-width:46px;text-align:center}
+.fotos{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.fotos img{height:96px;border-radius:6px;border:1px solid var(--bd)}
+#aviso{display:none;background:#fde8e8;border:2px solid #c81e1e;color:#7a0c0c;padding:10px 12px;border-radius:8px;margin-bottom:12px;font-weight:600}
+#est{font-size:14px;color:var(--mu)}.log{font-size:14px;color:var(--mu)}.ok{color:var(--ok);font-weight:600}
+#rel{display:none;background:#fff;padding:16px}#rel table{border-collapse:collapse;width:100%;margin:6px 0 14px}#rel td,#rel th{border:1px solid var(--bd);padding:5px 8px;text-align:left;font-size:15px}#rel img{height:150px;margin:3px;border-radius:4px}
+@media print{header,main{display:none}#rel{display:block!important}}
+</style></head><body>
+<header><h1>Caderneta de levantamento</h1><span id="est"></span>
+<button class="pri" id="bSalvar">Salvar arquivo</button><button id="bAbrir">Abrir arquivo</button><button class="az" id="bRel">Relatório</button>
+<input type="file" id="arq" accept=".json" hidden><input type="file" id="cam" accept="image/*" capture="environment" hidden></header>
+<main>
+<div id="aviso"></div>
+<div class="card"><div class="g"><div><label>Projeto</label><input type="text" id="proj" placeholder="PHS.001"></div><div><label>Quem está medindo</label><input type="text" id="quem"></div>
+<div><label>Tamanho da placa (cm)</label><input type="number" id="placaCm" value="6" step="0.1"></div><div><label>Unidade das medidas</label><select id="un"><option>cm</option><option>m</option></select></div></div>
+<p class="log">Como usar: crie o ambiente, diga o que cada símbolo vale ali (quadrado, triângulo, bola), cole as placas (ponta encostada no ponto que quer marcar), registre cada placa aqui, meça com a trena a laser e só então filme. Filme com a <b>câmera do tablet</b> (o vídeo fica na galeria); toque em "Comecei a filmar" para eu saber o horário. Toque em <b>Salvar arquivo</b> ao terminar cada ambiente.</p></div>
+<div class="card" id="rot"></div>
+<div class="card"><h2>Ambientes</h2><div class="amb" id="ambs"></div>
+<div class="linha" style="margin-top:8px"><input type="text" id="novoAmb" placeholder="Nome do ambiente (ex.: Estar/Jantar)" style="flex:1;min-width:200px"><select id="novoPav" style="width:auto"><option>Térreo</option><option>Superior</option><option>Cobertura</option><option>Externo</option></select><button class="pri" id="bAmb">+ Ambiente</button></div></div>
+<div id="corpo"></div>
+</main><div id="rel"></div>
+<script>
+const CH='caderneta_lev_v2', ELEM=['canto de parede','porta (batente)','janela','tomada','interruptor','ponto de luz','quadro elétrico','tampa/caixa de piso','ralo/grelha','pilar','viga','degrau','outro'];
+const SIMB={Q:'■ quadrado',T:'▲ triângulo',B:'● bola'},SG={Q:'■',T:'▲',B:'●'},FAM=['piso','parede','teto','outros'];
+const ROT=[{"id": "R01", "t": "Altura do térreo ao pavimento superior", "onde": "Escada", "placas": "● 1 no piso do térreo, ao pé da escada · ● 2 no piso do superior, no topo da escada · ■ 1 na parede, na altura do piso de cima", "fazer": "Filme a escada inteira de baixo para cima. Meça com a trena a laser de piso a piso (pelo vão) e conte os espelhos.", "c": [["h", "Altura piso a piso", "315 (cortes) ou 285 (plantas)"], ["n", "Nº de espelhos", "21"], ["e", "Altura de um espelho", "15"]]}, {"id": "R02", "t": "Pé-direito do térreo", "onde": "Estar/Jantar", "placas": "● 1 no piso · ▲ 1 no teto, logo acima · ■ 1 e ■ 2 na parede, uma sobre a outra, alinhadas no laser vertical", "fazer": "Foto de frente para a parede com as placas. Trena a laser do piso ao teto.", "c": [["h", "Pé-direito (piso ao teto)", "300"], ["l", "Espessura da laje, se der para ver na escada", "15"]]}, {"id": "R03", "t": "Pé-direito do pavimento superior", "onde": "Suíte ou circulação", "placas": "● 1 no piso · ▲ 1 no teto · ■ 1 e ■ 2 na parede", "fazer": "Mesma coisa do térreo. Anote se o teto é laje ou forro.", "c": [["h", "Pé-direito (piso ao teto)", "295"], ["f", "Laje ou forro?", ""]]}, {"id": "R04", "t": "Terraço sobre a garagem", "onde": "Terraço", "placas": "● 1 e ● 2 no piso, a 1 m uma da outra, no laser · ■ 1 no topo da mureta · ■ 2 no topo do guarda-corpo", "fazer": "Foto geral do terraço (a planta de 2009 diz \"à construir\"). Meça a mureta e o guarda-corpo.", "c": [["ex", "Existe hoje? (sim/não)", "sim (vídeo)"], ["m", "Altura da mureta", "20"], ["g", "Altura do guarda-corpo (do piso)", "110"], ["la", "Largura do terraço", ""], ["co", "Comprimento do terraço", ""]]}, {"id": "R05", "t": "Fechamento no topo da escada", "onde": "Pavimento superior", "placas": "■ 1 no pé e ■ 2 no topo do fechamento", "fazer": "Foto de frente. A planta mostra guarda-corpo de 1,00 m; o vídeo mostra gradil até o teto com portão.", "c": [["tp", "O que é? (guarda-corpo / gradil até o teto)", "guarda-corpo (planta)"], ["h", "Altura", "100"]]}, {"id": "R06", "t": "Altura dos muros", "onde": "Frente e laterais do lote", "placas": "● 1 no chão, encostada no muro · ■ 1 no muro a 1,00 m do chão · ■ 2 no topo (ou o mais alto que alcançar)", "fazer": "Uma foto de frente para cada muro, com as placas. Trena a laser do chão ao topo.", "c": [["f", "Muro da frente", "220 (suposto)"], ["e", "Muro lateral esquerdo", "220"], ["d", "Muro lateral direito", "220"], ["fu", "Muro do fundo", "220"]]}, {"id": "R07", "t": "Elementos vazados com vidro", "onde": "Fachada / varanda", "placas": "■ 1 no pé e ■ 2 no topo do painel · ■ 3 ao lado, na parede, a 1,00 m", "fazer": "Foto de frente. Meça altura e largura do painel e o tamanho de uma peça.", "c": [["h", "Altura do painel", "280 (suposto)"], ["l", "Largura do painel", ""], ["p", "Tamanho de uma peça", ""]]}, {"id": "R08", "t": "Medidas gerais do lote (linha de base)", "onde": "Frente do lote e corredor lateral", "placas": "Todas as placas como piso: uma a cada 1,00 m, em linha reta no laser, começando no muro", "fazer": "Filme andando ao longo da linha. Meça a frente e o comprimento do lote com a trena a laser.", "c": [["f", "Largura da frente do lote", "1590"], ["c", "Comprimento do lote", "3494"], ["r", "Recuo da casa até o muro da frente", ""]]}, {"id": "R09", "t": "Telhado (só se der)", "onde": "Vista de fora, de lado", "placas": "Sem placa", "fazer": "Foto de lado da cobertura, o mais de frente possível para a empena. Decidido manter 31,2 %; anote só se conseguir medir.", "c": [["i", "Inclinação", "31,2 %"], ["tl", "Tipo de telha", ""]]}];
+const GER=[['larg','Largura'],['comp','Comprimento'],['d1','Diagonal 1'],['d2','Diagonal 2'],['pe','Pé-direito']];
+let D={proj:'',quem:'',placaCm:6,un:'cm',ambs:[],atual:-1}, FOTOS={}, guardaOk=true, db=null;
+const $=id=>document.getElementById(id), agora=()=>new Date().toISOString(), hora=s=>s?new Date(s).toLocaleTimeString('pt-BR'):'';
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function aviso(t){const a=$('aviso');a.textContent=t;a.style.display=t?'block':'none'}
+function abreDB(){return new Promise(r=>{try{const q=indexedDB.open(CH,1);q.onupgradeneeded=()=>q.result.createObjectStore('fotos');q.onsuccess=()=>{db=q.result;r(true)};q.onerror=()=>r(false)}catch(e){r(false)}})}
+function dbPut(k,v){if(!db)return;try{db.transaction('fotos','readwrite').objectStore('fotos').put(v,k)}catch(e){}}
+function dbDel(k){if(!db)return;try{db.transaction('fotos','readwrite').objectStore('fotos').delete(k)}catch(e){}}
+function dbTudo(){return new Promise(r=>{if(!db)return r({});const o={};try{const c=db.transaction('fotos').objectStore('fotos').openCursor();c.onsuccess=()=>{const x=c.result;if(x){o[x.key]=x.value;x.continue()}else r(o)};c.onerror=()=>r(o)}catch(e){r(o)}})}
+function grava(){try{localStorage.setItem(CH,JSON.stringify(D));guardaOk=true}catch(e){guardaOk=false}estado()}
+function estado(){const np=D.ambs.reduce((s,a)=>s+a.placas.length,0);$('est').textContent=D.ambs.length+' ambientes · '+np+' placas · '+Object.keys(FOTOS).length+' fotos';
+ aviso(guardaOk&&db?'':'ATENÇÃO: este navegador não está guardando os dados sozinho. Toque em "Salvar arquivo" a cada ambiente para não perder nada.')}
+function amb(){return D.ambs[D.atual]}
+function rot(id){D.rot=D.rot||{};return D.rot[id]=D.rot[id]||{v:{},ok:false,fotos:[],ab:false}}
+function desenhaRot(){const fe=ROT.filter(r=>rot(r.id).ok).length;let h='<div class="linha"><h2 style="flex:1">Roteiro de conferência · '+fe+' de '+ROT.length+' feitos</h2></div><p class="log">O que preciso desta obra para fechar o modelo. Toque no item, cole as placas como está escrito, tire a foto e digite a medida.</p>';
+ ROT.forEach(r=>{const o=rot(r.id);h+='<div class="placa"><div class="linha" data-r="ab" data-id="'+r.id+'" style="cursor:pointer"><span class="num">'+(o.ok?'✔':r.id.slice(1))+'</span><b style="flex:1">'+esc(r.t)+'</b><span class="log">'+esc(r.onde)+(o.fotos.length?' · '+o.fotos.length+' foto(s)':'')+'</span></div>';
+  if(o.ab){h+='<p><b>Placas:</b> '+esc(r.placas)+'</p><p><b>Fazer:</b> '+esc(r.fazer)+'</p><div class="g">'+r.c.map(c=>'<div><label>'+esc(c[1])+(c[2]?' · modelo: '+esc(c[2]):'')+'</label><input type="text" data-rc="'+c[0]+'" data-id="'+r.id+'" value="'+esc(o.v[c[0]]||'')+'"></div>').join('')+'</div>';
+   h+='<div class="linha" style="margin-top:8px"><button data-r="foto" data-id="'+r.id+'">📷 Foto</button><button class="'+(o.ok?'':'pri')+'" data-r="ok" data-id="'+r.id+'">'+(o.ok?'Desmarcar':'Marcar como feito')+'</button></div><div class="fotos">'+o.fotos.map((f,j)=>FOTOS[f]?'<img src="'+FOTOS[f]+'" data-r="delFoto" data-id="'+r.id+'" data-j="'+j+'">':'').join('')+'</div>'}
+  h+='</div>'});$('rot').innerHTML=h}
+function desenha(){desenhaRot();const b=$('ambs');b.innerHTML='';D.ambs.forEach((a,i)=>{const x=document.createElement('button');x.textContent=a.nome+' ('+a.pav+')';if(i===D.atual)x.className='sel';x.onclick=()=>{D.atual=i;grava();desenha()};b.appendChild(x)});
+ const c=$('corpo'),a=amb();if(!a){c.innerHTML='';estado();return}
+ let h='<div class="card"><div class="linha"><h2 style="flex:1">'+esc(a.nome)+' · '+esc(a.pav)+'</h2><button class="x" data-a="delAmb">apagar ambiente</button></div>';
+ h+='<h3>Medidas gerais ('+esc(D.un)+')</h3><div class="g">'+GER.map(g=>'<div><label>'+g[1]+'</label><input type="number" inputmode="decimal" step="0.1" data-g="'+g[0]+'" value="'+esc(a.ger[g[0]]||'')+'"></div>').join('')+'</div>';
+ h+='<label>Observações do ambiente (piso, parede, forro, o que não bate com a planta)</label><textarea data-g="obs" rows="2">'+esc(a.ger.obs||'')+'</textarea>';
+ h+='<h3>Calibragem: o que cada símbolo vale neste ambiente</h3><div class="g">'+Object.keys(SIMB).map(k=>'<div><label>'+SIMB[k]+'</label><select data-leg="'+k+'">'+FAM.map(o=>'<option'+(o===a.leg[k]?' selected':'')+'>'+o+'</option>').join('')+'</select></div>').join('')+'</div>';
+ h+='<h3>Filmagem</h3><div class="linha"><button class="az" data-a="filma">Comecei a filmar</button><button data-a="fimFilma">Terminei de filmar</button><span class="log">'+a.videos.map(v=>'início '+hora(v.ini)+(v.fim?' · fim '+hora(v.fim):' · gravando…')).join(' | ')+'</span></div>';
+ h+='<h3>Placas neste ambiente</h3>';
+ a.placas.forEach((p,i)=>{h+='<div class="placa"><div class="linha"><span class="num">'+SG[p.s]+' '+esc(p.n)+'</span><b style="flex:1">'+esc(p.onde)+' · '+esc(p.elem)+'</b><span class="log">'+hora(p.t)+'</span><button class="x" data-a="delPlaca" data-i="'+i+'">apagar</button></div>';
+  h+='<div class="g"><div><label>Símbolo</label><select data-p="s" data-i="'+i+'">'+Object.keys(SIMB).map(k=>'<option value="'+k+'"'+(k===p.s?' selected':'')+'>'+SIMB[k]+'</option>').join('')+'</select></div><div><label>Nº da placa</label><input type="number" min="1" max="8" data-p="n" data-i="'+i+'" value="'+esc(p.n)+'"></div><div><label>Onde está</label><select data-p="onde" data-i="'+i+'">'+FAM.map(o=>'<option'+(o===p.onde?' selected':'')+'>'+o+'</option>').join('')+'</select></div>';
+  h+='<div><label>A ponta marca</label><select data-p="elem" data-i="'+i+'">'+ELEM.map(o=>'<option'+(o===p.elem?' selected':'')+'>'+o+'</option>').join('')+'</select></div></div>';
+  h+='<div class="g"><div><label>Dist. à parede/canto A</label><input type="number" inputmode="decimal" step="0.1" data-p="dA" data-i="'+i+'" value="'+esc(p.dA||'')+'"></div><div><label>Dist. à parede/canto B</label><input type="number" inputmode="decimal" step="0.1" data-p="dB" data-i="'+i+'" value="'+esc(p.dB||'')+'"></div><div><label>Altura do piso</label><input type="number" inputmode="decimal" step="0.1" data-p="h" data-i="'+i+'" value="'+esc(p.h||'')+'"></div></div>';
+  h+='<label>Referência (qual parede é A e B, o que está ao lado)</label><input type="text" data-p="ref" data-i="'+i+'" value="'+esc(p.ref||'')+'">';
+  h+='<div class="linha" style="margin-top:8px"><button data-a="foto" data-i="'+i+'">📷 Foto da placa</button></div><div class="fotos">'+p.fotos.map((f,j)=>FOTOS[f]?'<img src="'+FOTOS[f]+'" data-a="delFoto" data-i="'+i+'" data-j="'+j+'" title="toque para apagar">':'').join('')+'</div></div>'});
+ h+='<div class="linha"><button class="pri" data-a="addPlaca">+ Placa</button><button data-a="fotoAmb">📷 Foto geral do ambiente</button></div><div class="fotos">'+a.fotos.map((f,j)=>FOTOS[f]?'<img src="'+FOTOS[f]+'" data-a="delFotoAmb" data-j="'+j+'">':'').join('')+'</div></div>';
+ c.innerHTML=h;estado()}
+let alvoFoto=null;
+function reduz(file){return new Promise(r=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(im.src);r(cv.toDataURL('image/jpeg',0.8))};im.onerror=()=>r(null);im.src=URL.createObjectURL(file)})}
+$('cam').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!alvoFoto)return;const d=await reduz(f);if(!d)return;const k='f'+Date.now();FOTOS[k]=d;dbPut(k,d);if(alvoFoto.rot)rot(alvoFoto.rot).fotos.push(k);else{const a=amb();(alvoFoto.i==null?a.fotos:a.placas[alvoFoto.i].fotos).push(k)}grava();desenha()};
+$('corpo').addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t)return;const a=amb(),i=+t.dataset.i,j=+t.dataset.j;switch(t.dataset.a){
+ case'addPlaca':{const us=a.placas.map(p=>p.s+p.n);let s='Q',n=1;busca:for(const k of ['Q','T','B'])for(let m=1;m<=8;m++)if(!us.includes(k+m)){s=k;n=m;break busca}a.placas.push({s:s,n:n,onde:a.leg[s],elem:ELEM[0],dA:'',dB:'',h:'',ref:'',fotos:[],t:agora()});break}
+ case'delPlaca':if(!confirm('Apagar a placa '+SG[a.placas[i].s]+' '+a.placas[i].n+'?'))return;a.placas[i].fotos.forEach(k=>{delete FOTOS[k];dbDel(k)});a.placas.splice(i,1);break;
+ case'delAmb':if(!confirm('Apagar o ambiente "'+a.nome+'" e tudo dele?'))return;a.placas.forEach(p=>p.fotos.forEach(k=>{delete FOTOS[k];dbDel(k)}));a.fotos.forEach(k=>{delete FOTOS[k];dbDel(k)});D.ambs.splice(D.atual,1);D.atual=D.ambs.length-1;break;
+ case'filma':a.videos.push({ini:agora(),fim:''});break;
+ case'fimFilma':{const v=a.videos[a.videos.length-1];if(v&&!v.fim)v.fim=agora();break}
+ case'foto':alvoFoto={i:i};$('cam').click();return;
+ case'fotoAmb':alvoFoto={i:null};$('cam').click();return;
+ case'delFoto':if(!confirm('Apagar esta foto?'))return;{const k=a.placas[i].fotos.splice(j,1)[0];delete FOTOS[k];dbDel(k)}break;
+ case'delFotoAmb':if(!confirm('Apagar esta foto?'))return;{const k=a.fotos.splice(j,1)[0];delete FOTOS[k];dbDel(k)}break}
+ grava();desenha()});
+$('corpo').addEventListener('change',e=>{const t=e.target,a=amb();if(!a)return;if(t.dataset.leg){a.leg[t.dataset.leg]=t.value;a.placas.forEach(p=>{if(p.s===t.dataset.leg)p.onde=t.value});grava();desenha()}else if(t.dataset.g){a.ger[t.dataset.g]=t.value;grava()}else if(t.dataset.p){const pl=a.placas[+t.dataset.i];pl[t.dataset.p]=t.value;if(t.dataset.p==='s')pl.onde=a.leg[pl.s];grava();if(t.tagName==='SELECT'||t.dataset.p==='n')desenha()}});
+$('rot').addEventListener('click',e=>{const t=e.target.closest('[data-r]');if(!t)return;const o=rot(t.dataset.id);switch(t.dataset.r){case'ab':o.ab=!o.ab;break;case'ok':o.ok=!o.ok;if(o.ok)o.t=agora();break;case'foto':alvoFoto={rot:t.dataset.id};$('cam').click();return;case'delFoto':if(!confirm('Apagar esta foto?'))return;{const k=o.fotos.splice(+t.dataset.j,1)[0];delete FOTOS[k];dbDel(k)}break}grava();desenhaRot()});
+$('rot').addEventListener('change',e=>{const t=e.target;if(t.dataset.rc){rot(t.dataset.id).v[t.dataset.rc]=t.value;grava()}});
+$('bAmb').onclick=()=>{const n=$('novoAmb').value.trim();if(!n)return;D.ambs.push({nome:n,pav:$('novoPav').value,ger:{},leg:{Q:'parede',T:'teto',B:'piso'},placas:[],fotos:[],videos:[],t:agora()});D.atual=D.ambs.length-1;$('novoAmb').value='';grava();desenha()};
+['proj','quem','placaCm','un'].forEach(k=>$(k).onchange=()=>{D[k]=$(k).value;grava();desenha()});
+function nomeArq(x){return (D.proj||'LEVANTAMENTO').replace(/[^\w.-]+/g,'_')+'_caderneta'+x}
+$('bSalvar').onclick=()=>{const txt=JSON.stringify({tipo:'caderneta_levantamento',versao:1,salvo_em:agora(),dados:D,fotos:FOTOS});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=nomeArq('.json');a.click();$('est').innerHTML='<span class="ok">Arquivo salvo na pasta de downloads ('+(txt.length/1e6).toFixed(1)+' MB)</span>'};
+$('bAbrir').onclick=()=>$('arq').click();
+$('arq').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const j=JSON.parse(await f.text());if(!j.dados)throw 0;if(D.ambs.length&&!confirm('Substituir o que está na tela pelo arquivo?'))return;D=j.dados;FOTOS=j.fotos||{};Object.keys(FOTOS).forEach(k=>dbPut(k,FOTOS[k]));preenche();grava();desenha()}catch(x){alert('Arquivo não reconhecido.')}};
+$('bRel').onclick=()=>{const r=$('rel');if(r.style.display==='block'){r.style.display='none';document.querySelector('main').style.display='';$('bRel').textContent='Relatório';return}
+ let h='<h1>'+esc(D.proj||'Levantamento')+' · caderneta de campo</h1><p>'+esc(D.quem)+' · placa de '+esc(D.placaCm)+' cm · medidas em '+esc(D.un)+' · '+new Date().toLocaleString('pt-BR')+'</p>';
+ h+='<h2>Roteiro de conferência</h2><table><tr><th>Item</th><th>Medida</th><th>Modelo</th><th>In loco</th></tr>'+ROT.map(r=>r.c.map((c,i)=>'<tr>'+(i?'':'<td rowspan="'+r.c.length+'"><b>'+r.id+'</b> '+esc(r.t)+(rot(r.id).ok?' ✔':'')+'</td>')+'<td>'+esc(c[1])+'</td><td>'+esc(c[2]||'—')+'</td><td>'+esc(rot(r.id).v[c[0]]||'—')+'</td></tr>').join('')).join('')+'</table>'+ROT.map(r=>rot(r.id).fotos.map(k=>FOTOS[k]?'<img src="'+FOTOS[k]+'">':'').join('')).join('');
+ D.ambs.forEach(a=>{h+='<h2>'+esc(a.nome)+' · '+esc(a.pav)+'</h2><table><tr>'+GER.map(g=>'<th>'+g[1]+'</th>').join('')+'</tr><tr>'+GER.map(g=>'<td>'+esc(a.ger[g[0]]||'—')+'</td>').join('')+'</tr></table>';
+  h+='<p>Calibragem: '+Object.keys(SIMB).map(k=>SIMB[k]+' = '+esc(a.leg[k])).join(' · ')+'</p>';if(a.ger.obs)h+='<p>'+esc(a.ger.obs)+'</p>';if(a.videos.length)h+='<p>Vídeos: '+a.videos.map(v=>hora(v.ini)+' a '+(hora(v.fim)||'?')).join(' | ')+'</p>';
+  if(a.placas.length){h+='<table><tr><th>Placa</th><th>Onde</th><th>Marca</th><th>Dist. A</th><th>Dist. B</th><th>Altura</th><th>Referência</th></tr>'+a.placas.map(p=>'<tr><td><b>'+SG[p.s]+' '+esc(p.n)+'</b></td><td>'+esc(p.onde)+'</td><td>'+esc(p.elem)+'</td><td>'+esc(p.dA||'—')+'</td><td>'+esc(p.dB||'—')+'</td><td>'+esc(p.h||'—')+'</td><td>'+esc(p.ref)+'</td></tr>').join('')+'</table>'}
+  h+=a.fotos.concat(...a.placas.map(p=>p.fotos)).map(k=>FOTOS[k]?'<img src="'+FOTOS[k]+'">':'').join('')});
+ r.innerHTML=h;r.style.display='block';document.querySelector('main').style.display='none';$('bRel').textContent='Voltar'};
+function preenche(){['proj','quem','placaCm','un'].forEach(k=>$(k).value=D[k]==null?'':D[k])}
+(async()=>{try{const s=localStorage.getItem(CH);if(s)D=JSON.parse(s);localStorage.setItem(CH+'_t','1')}catch(e){guardaOk=false}
+ await abreDB();FOTOS=await dbTudo();preenche();desenha()})();
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
